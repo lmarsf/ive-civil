@@ -15,8 +15,6 @@ on:
         required: false
         default: 'Auto-sync Vite MPA + Tailwind v4 + PWA repo from Google Drive'
         type: string
-  schedule:
-    - cron: '*/15 * * * *'
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
