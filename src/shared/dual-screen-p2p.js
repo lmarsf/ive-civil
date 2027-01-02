@@ -576,7 +576,7 @@
       } else if (act === 'fill-last' && lastReceivedValue) {
         const target =
           lastFocusedInput ||
-          document.querySelector('#paperContainer input.ans-input, #mainGrid input[type="text"], #mainGrid input[type="number"]');
+          document.querySelector('#paperContainer input.ans-input, #mainGrid input[type="text"], #mainGrid input[type="number"], #mainWorkspace input[type="text"], #mainWorkspace input[type="number"]');
         if (target) {
           target.value = lastReceivedValue;
           target.dispatchEvent(new Event('input', { bubbles: true }));

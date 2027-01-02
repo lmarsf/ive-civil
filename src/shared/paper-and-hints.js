@@ -919,16 +919,19 @@
         box-shadow: 0 8px 28px rgba(15, 23, 42, 0.12) !important;
         padding: 22px 24px !important;
       }
-      body.ive-paper-mode #mainGrid {
+      body.ive-paper-mode #mainGrid,
+      body.ive-paper-mode #mainWorkspace {
         display: block !important;
         max-width: 900px !important;
         margin: 0 auto !important;
         padding-bottom: 84px !important;
       }
-      body.ive-paper-mode #mainGrid > aside {
+      body.ive-paper-mode #mainGrid > aside,
+      body.ive-paper-mode #mainWorkspace > aside {
         display: none !important;
       }
-      body.ive-paper-mode #mainGrid > section {
+      body.ive-paper-mode #mainGrid > section,
+      body.ive-paper-mode #mainWorkspace > section {
         max-width: 880px !important;
         margin: 0 auto !important;
       }
@@ -942,7 +945,8 @@
 
       /* When Calculator Drawer is opened inside Paper Mode */
       body.ive-paper-mode.ive-paper-calc-open main.workspace > aside.calc-column,
-      body.ive-paper-mode.ive-paper-calc-open #mainGrid > aside {
+      body.ive-paper-mode.ive-paper-calc-open #mainGrid > aside,
+      body.ive-paper-mode.ive-paper-calc-open #mainWorkspace > aside {
         display: flex !important;
         flex-direction: column !important;
         position: fixed !important;
@@ -959,7 +963,8 @@
         justify-content: flex-start !important;
       }
       body.ive-paper-mode.ive-paper-calc-open main.workspace > aside.calc-column > .calc-shell,
-      body.ive-paper-mode.ive-paper-calc-open #mainGrid > aside > .calc-shell {
+      body.ive-paper-mode.ive-paper-calc-open #mainGrid > aside > .calc-shell,
+      body.ive-paper-mode.ive-paper-calc-open #mainWorkspace > aside > .calc-shell {
         width: 100% !important;
         max-width: 480px !important;
       }
@@ -1083,11 +1088,11 @@
           max-width: 100% !important;
           overflow-x: clip !important;
         }
-        .paper-card, .code-card, .sfd-card, #mainGrid > section {
+        .paper-card, .code-card, .sfd-card, #mainGrid > section, #mainWorkspace > section {
           max-width: 100% !important;
           box-sizing: border-box !important;
         }
-        .paper-card table, #mainGrid table, pre, .katex-display {
+        .paper-card table, #mainGrid table, #mainWorkspace table, pre, .katex-display {
           max-width: 100% !important;
           overflow-x: auto !important;
           -webkit-overflow-scrolling: touch;
@@ -1488,7 +1493,7 @@
         ws.insertBefore(paperHeader, coachEl);
       }
     } else {
-      const rightSection = document.querySelector('#mainGrid > section');
+      const rightSection = document.querySelector('#mainGrid > section, #mainWorkspace > section');
       if (rightSection) {
         rightSection.insertBefore(coachEl, rightSection.firstChild);
         rightSection.insertBefore(paperHeader, coachEl);
@@ -1604,7 +1609,7 @@
       if (!txtEl || !fillEl) return;
       const scope =
         document.getElementById('paperContainer') ||
-        document.querySelector('#mainGrid > section') ||
+        document.querySelector('#mainGrid > section, #mainWorkspace > section') ||
         document.body;
       const inputs = Array.from(scope.querySelectorAll('input[type="text"], input[type="number"], input:not([type])')).filter(
         (el) => !el.closest('#ivePaperSheetHeader') && !el.closest('#iveBeginnerCoach') && el.offsetParent !== null
