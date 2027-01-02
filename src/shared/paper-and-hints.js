@@ -798,6 +798,57 @@
       }
 
       /* ===== Exam Paper Mode (試卷模式: Authentic A4 Exam Layout) ===== */
+      #ivePaperResumeBar {
+        grid-column: 1 / -1;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin: 0 0 12px 0;
+        padding: 10px 14px;
+        border-radius: 10px;
+        background: #0e1624;
+        border: 1px solid rgba(16, 185, 129, 0.45);
+        color: #f8fafc;
+        font-size: 12.5px;
+        font-weight: 700;
+      }
+      #ivePaperResumeBar .ive-pr-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      #ivePaperResumeBar .ive-pr-go {
+        padding: 5px 12px;
+        border-radius: 6px;
+        border: 1px solid rgba(16, 185, 129, 0.6);
+        background: #059669;
+        color: #ffffff;
+        font-size: 12px;
+        font-weight: 800;
+        cursor: pointer;
+      }
+      #ivePaperResumeBar .ive-pr-dismiss {
+        padding: 5px 10px;
+        border-radius: 6px;
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        background: #1a2230;
+        color: #cbd5e1;
+        font-size: 12px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      #ivePaperSaveTag {
+        font-size: 11px;
+        font-weight: 700;
+        color: #047857;
+        background: #ecfdf5;
+        border: 1px solid #a7f3d0;
+        border-radius: 6px;
+        padding: 2px 8px;
+        white-space: nowrap;
+      }
       #ivePaperSheetHeader {
         display: none;
         background: #ffffff;
@@ -1420,8 +1471,12 @@
     progFill.id = 'ivePaperProgFill';
     progFill.className = 'ive-psh-prog-fill';
     progTrack.appendChild(progFill);
+    const saveTag = document.createElement('span');
+    saveTag.id = 'ivePaperSaveTag';
+    saveTag.textContent = '💾 自動存檔就緒';
     progGroup.appendChild(progText);
     progGroup.appendChild(progTrack);
+    progGroup.appendChild(saveTag);
 
     examBar.appendChild(timerGroup);
     examBar.appendChild(progGroup);
@@ -1569,10 +1624,108 @@
       }
     });
 
-    // Paper Mode Built-in Countdown Timer & Live Answer Completion Tracker
+    // Paper Mode Built-in Countdown Timer, Live Progress & Auto-Save Resume (Phase 37)
+    const AUTOSAVE_KEY = `ive_paper_autosave_v1_${subject}`;
     const defaultSeconds = ((SUBJECT_META[subject] && SUBJECT_META[subject].durationMin) || 150) * 60;
     let remainingSec = defaultSeconds;
     let timerHandle = null;
+
+    function getPaperInputs() {
+      const scope =
+        document.getElementById('paperContainer') ||
+        document.querySelector('#mainGrid > section, #mainWorkspace > section') ||
+        document.body;
+      return Array.from(scope.querySelectorAll('input[type="text"], input[type="number"], input:not([type])')).filter(
+        (el) => !el.closest('#ivePaperSheetHeader') && !el.closest('#iveBeginnerCoach') && !el.closest('#ivePaperResumeBar') && el.offsetParent !== null
+      );
+    }
+
+    function getInputStableKey(el, idx) {
+      return (
+        el.getAttribute('data-ans-key') ||
+        el.getAttribute('data-ans-input') ||
+        el.id ||
+        el.name ||
+        `idx_${idx}`
+      );
+    }
+
+    function collectPaperAnswers() {
+      const map = {};
+      getPaperInputs().forEach((el, idx) => {
+        const val = String(el.value || '').trim();
+        if (val.length > 0) map[getInputStableKey(el, idx)] = el.value;
+      });
+      return map;
+    }
+
+    function restorePaperAnswers(map) {
+      if (!map || typeof map !== 'object') return 0;
+      let restored = 0;
+      getPaperInputs().forEach((el, idx) => {
+        const key = getInputStableKey(el, idx);
+        if (Object.prototype.hasOwnProperty.call(map, key) && String(map[key]).trim().length > 0) {
+          el.value = map[key];
+          el.dispatchEvent(new Event('input', { bubbles: true }));
+          el.dispatchEvent(new Event('change', { bubbles: true }));
+          restored += 1;
+        }
+      });
+      return restored;
+    }
+
+    function updateSaveTag(ts) {
+      const tag = document.getElementById('ivePaperSaveTag');
+      if (!tag) return;
+      if (!ts) {
+        tag.textContent = '💾 自動存檔就緒';
+        return;
+      }
+      const d = new Date(ts);
+      const hh = String(d.getHours()).padStart(2, '0');
+      const mm = String(d.getMinutes()).padStart(2, '0');
+      const ss = String(d.getSeconds()).padStart(2, '0');
+      tag.textContent = `💾 已存檔 ${hh}:${mm}:${ss}`;
+    }
+
+    function savePaperSession() {
+      try {
+        const answers = collectPaperAnswers();
+        const now = Date.now();
+        const payload = {
+          subject,
+          remainingSec,
+          answers,
+          savedAt: now
+        };
+        localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(payload));
+        updateSaveTag(now);
+      } catch (_e) {}
+    }
+
+    function loadPaperSession() {
+      try {
+        const raw = localStorage.getItem(AUTOSAVE_KEY);
+        if (!raw) return null;
+        const data = JSON.parse(raw);
+        if (!data || typeof data !== 'object') return null;
+        // Expire stale exam drafts after 24 hours
+        if (data.savedAt && Date.now() - data.savedAt > 24 * 60 * 60 * 1000) return null;
+        const ansCount = data.answers ? Object.keys(data.answers).length : 0;
+        const clockChanged = typeof data.remainingSec === 'number' && data.remainingSec >= 0 && data.remainingSec !== defaultSeconds;
+        if (ansCount === 0 && !clockChanged) return null;
+        return data;
+      } catch (_e) {
+        return null;
+      }
+    }
+
+    function clearPaperSession() {
+      try { localStorage.removeItem(AUTOSAVE_KEY); } catch (_e) {}
+      updateSaveTag(null);
+      const bar = document.getElementById('ivePaperResumeBar');
+      if (bar) bar.remove();
+    }
 
     function formatClock(sec) {
       const s = Math.max(0, sec);
@@ -1601,19 +1754,14 @@
         timerHandle = null;
       }
       updateClockUi();
+      if (document.body.classList.contains('ive-paper-mode')) savePaperSession();
     }
 
     function updatePaperProgress() {
       const txtEl = document.getElementById('ivePaperProgText');
       const fillEl = document.getElementById('ivePaperProgFill');
       if (!txtEl || !fillEl) return;
-      const scope =
-        document.getElementById('paperContainer') ||
-        document.querySelector('#mainGrid > section, #mainWorkspace > section') ||
-        document.body;
-      const inputs = Array.from(scope.querySelectorAll('input[type="text"], input[type="number"], input:not([type])')).filter(
-        (el) => !el.closest('#ivePaperSheetHeader') && !el.closest('#iveBeginnerCoach') && el.offsetParent !== null
-      );
+      const inputs = getPaperInputs();
       const total = inputs.length;
       const filled = inputs.filter((el) => String(el.value || '').trim().length > 0).length;
       const pct = total > 0 ? Math.round((filled / total) * 100) : 0;
@@ -1624,7 +1772,12 @@
     document.addEventListener('input', () => {
       if (document.body.classList.contains('ive-paper-mode')) {
         updatePaperProgress();
+        savePaperSession();
       }
+    });
+
+    window.addEventListener('pagehide', () => {
+      if (document.body.classList.contains('ive-paper-mode')) savePaperSession();
     });
 
     // Paper Header actions
@@ -1642,20 +1795,25 @@
           timerHandle = setInterval(() => {
             remainingSec = Math.max(0, remainingSec - 1);
             updateClockUi();
+            if (remainingSec % 5 === 0) savePaperSession();
             if (remainingSec === 0) stopPaperTimer();
           }, 1000);
           updateClockUi();
+          savePaperSession();
         }
       } else if (act === 'timer-reset') {
         stopPaperTimer();
         remainingSec = defaultSeconds;
         updateClockUi();
+        clearPaperSession();
       } else if (act === 'timer-sprint') {
         stopPaperTimer();
         remainingSec = 60 * 60;
         updateClockUi();
+        savePaperSession();
       } else if (act === 'submit-grade') {
         stopPaperTimer();
+        clearPaperSession();
         setPaperMode(false);
         const gradeBtn =
           document.getElementById('btnGrade') ||
@@ -1751,19 +1909,58 @@
     try {
       const sp = new URLSearchParams(window.location.search);
       const urlMode = (sp.get('mode') || '').toLowerCase();
+      const savedSession = loadPaperSession();
       if (urlMode === 'paper') {
+        if (savedSession && typeof savedSession.remainingSec === 'number') {
+          remainingSec = savedSession.remainingSec;
+          updateClockUi();
+          updateSaveTag(savedSession.savedAt);
+        }
         setPaperMode(true);
         setTimeout(() => {
           if (!document.body.classList.contains('ive-paper-mode')) setPaperMode(true);
+          if (savedSession && savedSession.answers) restorePaperAnswers(savedSession.answers);
+          updateClockUi();
           updatePaperProgress();
         }, 120);
         setTimeout(() => {
           document.body.classList.add('ive-paper-mode');
           if (paperBtn) paperBtn.classList.add('ive-paper-active', 'active');
+          if (savedSession && savedSession.answers) restorePaperAnswers(savedSession.answers);
           renderCoach(subject, state);
+          updateClockUi();
           updatePaperProgress();
         }, 400);
-      } else if (urlMode === 'practice') {
+      } else {
+        if (savedSession && paperHeader.parentElement) {
+          const ansCount = savedSession.answers ? Object.keys(savedSession.answers).length : 0;
+          const bar = document.createElement('div');
+          bar.id = 'ivePaperResumeBar';
+          bar.innerHTML = `
+            <span>💾 偵測到上次未完成模擬考（剩餘 ${formatClock(savedSession.remainingSec)}，已作答 ${ansCount} 格）</span>
+            <div class="ive-pr-actions">
+              <button type="button" class="ive-pr-go">▶ 繼續上次模擬考</button>
+              <button type="button" class="ive-pr-dismiss">✕ 清除存檔</button>
+            </div>
+          `;
+          bar.querySelector('.ive-pr-go').addEventListener('click', () => {
+            if (typeof savedSession.remainingSec === 'number') remainingSec = savedSession.remainingSec;
+            setPaperMode(true);
+            setTimeout(() => {
+              if (savedSession.answers) restorePaperAnswers(savedSession.answers);
+              updateClockUi();
+              updatePaperProgress();
+              updateSaveTag(savedSession.savedAt);
+            }, 80);
+            bar.remove();
+          });
+          bar.querySelector('.ive-pr-dismiss').addEventListener('click', () => {
+            clearPaperSession();
+          });
+          paperHeader.parentElement.insertBefore(bar, paperHeader);
+        }
+      }
+      if (urlMode === 'practice') {
         setTimeout(() => {
           const pracBtn = document.getElementById('btnPractice') || document.getElementById('btnModePractice');
           if (pracBtn) pracBtn.click();

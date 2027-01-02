@@ -816,6 +816,17 @@ test('Phases 25-30: Fullscreen Calculator Portal, In-Calc Hints, Exam Paper Mode
     await expect(page.locator('#ivePaperProgText')).toBeVisible();
     await expect(page.locator('#iveBeginnerCoach')).toBeHidden();
 
+    // 4. Phase 37 Exam Paper Mode Auto-Save & Reload Resume check (on CON4334)
+    if (url === '/con4334.html') {
+      await page.click('[data-paper-action="timer-sprint"]');
+      await expect(page.locator('#ivePaperClock')).toHaveText('60:00');
+      await page.fill('.ans-input[data-ans-key="wd"]', '13.54');
+      await page.reload({ waitUntil: 'networkidle' });
+      await expect(page.locator('#ivePaperClock')).toHaveText('60:00');
+      await expect(page.locator('.ans-input[data-ans-key="wd"]')).toHaveValue('13.54');
+      await page.click('[data-paper-action="timer-reset"]');
+    }
+
     const violations = await page.evaluate(() => window.__cspViolations || []);
     expect(violations, `CSP violations on ${url}`).toEqual([]);
     expect(pageErrors, `Page errors on ${url}`).toEqual([]);
